@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hyderabad Air Quality Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --good: #00E400;
+            --moderate: #FFFF00;
+            --unhealthy-sensitive: #FF7E00;
+            --unhealthy: #FF0000;
+            --very-unhealthy: #8F3F97;
+            --hazardous: #7E0023;
+        }
+
+        .map-container {
+            height: 400px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .aqi-gauge {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            position: relative;
+            color: white;
+        }
+
+        .quality-good { background: var(--good); }
+        .quality-moderate { background: var(--moderate); }
+        .quality-unhealthy-sensitive { background: var(--unhealthy-sensitive); }
+        .quality-unhealthy { background: var(--unhealthy); }
+        .quality-very-unhealthy { background: var(--very-unhealthy); }
+        .quality-hazardous { background: var(--hazardous); }
+
+        .pulse-alert {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .health-tip {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .health-tip:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-blue-600 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center">
+                        <i class="fas fa-wind text-blue-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">Hyderabad Air Quality Monitor</h1>
+                        <p class="text-blue-100 text-sm">Real-time pollution tracking & solutions</p>
+                    </div>
+                </div>
+                <nav class="flex items-center space-x-4">
+                    <div class="hidden md:flex space-x-4">
+                        <a href="#overview" class="hover:text-blue-200">Overview</a>
+                        <a href="#forecast" class="hover:text-blue-200">Forecast</a>
+                        <a href="#map" class="hover:text-blue-200">Map</a>
+                        <a href="#health" class="hover:text-blue-200">Health</a>
+                        <a href="#solutions" class="hover:text-blue-200">Solutions</a>
+                    </div>
+                    <div class="relative">
+                        <button class="pulse-alert p-2 rounded-full bg-white/20" aria-label="Notifications">
+                            <i class="fas fa-bell"></i>
+                            <span class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">2</span>
+                        </button>
+                    </div>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-6">
+        <!-- Overview Section -->
+        <section id="overview" class="mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-600 text-sm">Current AQI</p>
+                            <p class="text-2xl font-bold text-orange-600">56</p>
+                            <p class="text-xs text-gray-500">Moderate</p>
+                        </div>
+                        <div class="aqi-gauge quality-moderate">
+                            56
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-600 text-sm">PM2.5</p>
+                            <p class="text-2xl font-bold text-red-600">11 µg/m³</p>
+                            <p class="text-xs text-gray-500">Good</p>
+                        </div>
+                        <div class="text-2xl text-red-500">
+                            <i class="fas fa-smog"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-600 text-sm">PM10</p>
+                            <p class="text-2xl font-bold text-yellow-600">37 µg/m³</p>
+                            <p class="text-xs text-gray-500">Good</p>
+                        </div>
+                        <div class="text-2xl text-yellow-500">
+                            <i class="fas fa-cloud"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-600 text-sm">NO₂</p>
+                            <p class="text-2xl font-bold text-green-600">24.2 µg/m³</p>
+                            <p class="text-xs text-gray-500">Good</p>
+                        </div>
+                        <div class="text-2xl text-green-500">
+                            <i class="fas fa-industry"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Daily Forecast Section -->
+        <section id="forecast" class="mb-8">
+            <h2 class="text-xl font-semibold mb-4">Daily AQI Forecast</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold">Today</h3>
+                    <p>AQI: <strong>56</strong></p>
+                    <p>Temperature: <strong>27°</strong> / <strong>21°</strong></p>
+                    <p>Wind: <strong>28.8 km/h</strong></p>
+                    <p>Humidity: <strong>61%</strong></p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold">Mon</h3>
+                    <p>AQI: <strong>62</strong></p>
+                    <p>Temperature: <strong>27°</strong> / <strong>22°</strong></p>
+                    <p>Wind: <strong>25.2 km/h</strong></p>
+                    <p>Humidity: <strong>62%</strong></p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold">Tue</h3>
+                    <p>AQI: <strong>60</strong></p>
+                    <p>Temperature: <strong>25°</strong> / <strong>21°</strong></p>
+                    <p>Wind: <strong>21.6 km/h</strong></p>
+                    <p>Humidity: <strong>84%</strong></p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold">Wed</h3>
+                    <p>AQI: <strong>70</strong></p>
+                    <p>Temperature: <strong>27°</strong> / <strong>21°</strong></p>
+                    <p>Wind: <strong>21.6 km/h</strong></p>
+                    <p>Humidity: <strong>85%</strong></p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold">Thu</h3>
+                    <p>AQI: <strong>68</strong></p>
+                    <p>Temperature: <strong>28°</strong> / <strong>22°</strong></p>
+                    <p>Wind: <strong>21.6 km/h</strong></p>
+                    <p>Humidity: <strong>66%</strong></p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold">Fri</h3>
+                    <p>AQI: <strong>78</strong></p>
+                    <p>Temperature: <strong>24°</strong> / <strong>22°</strong></p>
+                    <p>Wind: <strong>21.6 km/h</strong></p>
+                    <p>Humidity: <strong>84%</strong></p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold">Sat</h3>
+                    <p>AQI: <strong>80</strong></p>
+                    <p>Temperature: <strong>27°</strong> / <strong>22°</strong></p>
+                    <p>Wind: <strong>25.2 km/h</strong></p>
+                    <p>Humidity: <strong>68%</strong></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Predicted Air Quality Section -->
+        <section id="prediction" class="mb-8">
+            <h2 class="text-xl font-semibold mb-4">Predicted Air Quality</h2>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <p>Based on current air quality data and weather conditions, the air quality in Hyderabad is expected to remain in the <strong>Good</strong> to <strong>Moderate</strong> range over the next few days.</p>
+                <p>Factors influencing this prediction include:</p>
+                <ul class="list-disc list-inside">
+                    <li>Current PM2.5 levels are low (11 µg/m³).</li>
+                    <li>Weather conditions are stable with moderate wind speeds.</li>
+                    <li>No significant increase in traffic or industrial activity is expected.</li>
+                </ul>
+                <p>However, if traffic increases or weather conditions worsen, air quality may deteriorate.</p>
+            </div>
+        </section>
+
+        <!-- Map Section -->
+        <section id="map" class="mb-8">
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
+                    <h2 class="text-xl font-semibold mb-2 md:mb-0">Hyderabad Air Quality Map</h2>
+                    <div class="flex space-x-2">
+                        <button class="px-3 py-1 bg-blue-100 text-blue-600 rounded-full text-sm" onclick="filterZones('all')">All</button>
+                        <button class="px-3 py-1 bg-red-100 text-red-600 rounded-full text-sm" onclick="filterZones('high')">High Pollution</button>
+                        <button class="px-3 py-1 bg-green-100 text-green-600 rounded-full text-sm" onclick="filterZones('good')">Good Air</button>
+                    </div>
+                </div>
+                
+                <div class="map-container mb-4">
+                    <div id="airQualityMap" style="height: 400px; width: 100%;"></div>
+                </div>
+                
+                <div class="flex flex-wrap gap-4">
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-green-500 rounded mr-2"></div>
+                        <span class="text-xs">Good (0-50)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-yellow-400 rounded mr-2"></div>
+                        <span class="text-xs">Moderate (51-100)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-orange-500 rounded mr-2"></div>
+                        <span class="text-xs">Unhealthy for Sensitive (101-150)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-red-500 rounded mr-2"></div>
+                        <span class="text-xs">Unhealthy (151-200)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-purple-700 rounded mr-2"></div>
+                        <span class="text-xs">Very Unhealthy (201-300)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Health Impacts -->
+        <section id="health" class="mb-8">
+            <div class="bg-white p-4 rounded-lg shadow">
+                <h2 class="text-xl font-semibold mb-4">Health Recommendations</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="health-tip p-4 bg-red-50 rounded-lg">
+                        <div class="flex items-center mb-2">
+                            <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center mr-3">
+                                <i class="fas fa-exclamation-triangle text-white"></i>
+                            </div>
+                            <h3 class="font-semibold">Sensitive Groups</h3>
+                        </div>
+                        <p class="text-sm text-gray-600">People with heart or lung disease, older adults, children, and teenagers should reduce prolonged or heavy exertion.</p>
+                    </div>
+
+                    <div class="health-tip p-4 bg-yellow-50 rounded-lg">
+                        <div class="flex items-center mb-2">
+                            <div class="w-8 h-8 bg-yellow-500 rounded-full flex items-center justify-center mr-3">
+                                <i class="fas fa-mask text-white"></i>
+                            </div>
+                            <h3 class="font-semibold">Protection</h3>
+                        </div>
+                        <p class="text-sm text-gray-600">Consider wearing N95 masks outdoors. Limit outdoor activities during peak pollution hours (10 AM - 6 PM).</p>
+                    </div>
+
+                    <div class="health-tip p-4 bg-blue-50 rounded-lg">
+                        <div class="flex items-center mb-2">
+                            <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center mr-3">
+                                <i class="fas fa-home text-white"></i>
+                            </div>
+                            <h3 class="font-semibold">Indoor Air</h3>
+                        </div>
+                        <p class="text-sm text-gray-600">Use air purifiers, keep windows closed during high pollution, and add indoor plants that purify air.</p>
+                    </div>
+
+                    <div class="health-tip p-4 bg-green-50 rounded-lg">
+                        <div class="flex items-center mb-2">
+                            <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center mr-3">
+                                <i class="fas fa-heart text-white"></i>
+                            </div>
+                            <h3 class="font-semibold">Long-term Health</h3>
+                        </div>
+                        <p class="text-sm text-gray-600">Regular health check-ups, balanced diet rich in antioxidants, and staying hydrated can help mitigate effects.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+         <!-- Solutions -->
+        <section id="solutions" class="mb-8">
+            <div class="bg-white p-4 rounded-lg shadow">
+                <h2 class="text-xl font-semibold mb-4">Pollution Reduction Solutions</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="font-semibold mb-3">Individual Actions</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                                <div class="text-green-600 text-xl">🚗</div>
+                                <div>
+                                    <h4 class="font-medium">Use Public Transport</h4>
+                                    <p class="text-sm text-gray-600">Reduce vehicle emissions by using Hyderabad Metro or buses</p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                                <div class="text-green-600 text-xl">🌿</div>
+                                <div>
+                                    <h4 class="font-medium">Plant Trees</h4>
+                                    <p class="text-sm text-gray-600">Support local tree planting initiatives in your area</p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                                <div class="text-green-600 text-xl">💡</div>
+                                <div>
+                                    <h4 class="font-medium">Energy Conservation</h4>
+                                    <p class="text-sm text-gray-600">Reduce electricity consumption to lower power plant emissions</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="font-semibold mb-3">Community Initiatives</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                                <div class="text-blue-600 text-xl">🏭</div>
+                                <div>
+                                    <h4 class="font-medium">Industrial Compliance</h4>
+                                    <p class="text-sm text-gray-600">Advocate for stricter emission controls on industries</p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                                <div class="text-blue-600 text-xl">🚲</div>
+                                <div>
+                                    <h4 class="font-medium">Cycle-Friendly Infrastructure</h4>
+                                    <p class="text-sm text-gray-600">Promote cycling lanes and pedestrian zones</p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                                <div class="text-blue-600 text-xl">📱</div>
+                                <div>
+                                    <h4 class="font-medium">Awareness Campaigns</h4>
+                                    <p class="text-sm text-gray-600">Organize community events to educate about air quality</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Report Form -->
+        <section class="bg-white p-4 rounded-lg shadow">
+            <h2 class="text-xl font-semibold mb-4">Report Air Quality Issue</h2>
+            <form id="airQualityForm" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Location in Hyderabad</label>
+                        <select class="w-full p-3 border border-gray-300 rounded-lg">
+                            <option value="">Select Area</option>
+                            <option value="banjara-hills">Banjara Hills</option>
+                            <option value="gachibowli">Gachibowli</option>
+                            <option value="hitech-city">Hitech City</option>
+                            <option value="secunderabad">Secunderabad</option>
+                            <option value="kukatpally">Kukatpally</option>
+                            <option value="mehdipatnam">Mehdipatnam</option>
+                            <option value="old-city">Old City</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Pollution Type</label>
+                        <select class="w-full p-3 border border-gray-300 rounded-lg">
+                            <option value="">Select Type</option>
+                            <option value="vehicle">Vehicle Emissions</option>
+                            <option value="industrial">Industrial Pollution</option>
+                            <option value="construction">Construction Dust</option>
+                            <option value="burning">Garbage Burning</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                    <textarea class="w-full p-3 border border-gray-300 rounded-lg" rows="3" placeholder="Describe the air quality issue you're experiencing..."></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Upload Photo (Optional)</label>
+                    <input type="file" class="w-full p-2 border border-gray-300 rounded-lg" accept="image/*">
+                </div>
+                
+                <button type="submit" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 transition">
+                    <i class="fas fa-paper-plane mr-2"></i>Submit Report
+                </button>
+            </form>
+        </section>
+    </main>
+
+    <script>
+        // Initialize map with Hyderabad air quality data
+        function initMap() {
+            const map = L.map('airQualityMap').setView([17.385044, 78.486671], 11);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Sample air quality data for Hyderabad areas
+            const airQualityData = [
+                {lat: 17.3850, lng: 78.4867, aqi: 156, pm25: 68, pm10: 134, quality: 'unhealthy', name: 'Banjara Hills', mainPollutant: 'PM2.5'},
+                {lat: 17.4225, lng: 78.4470, aqi: 112, pm25: 45, pm10: 98, quality: 'unhealthy-sensitive', name: 'Gachibowli', mainPollutant: 'PM10'},
+                {lat: 17.4940, lng: 78.3960, aqi: 89, pm25: 32, pm10: 76, quality: 'moderate', name: 'Kondapur', mainPollutant: 'PM10'},
+                {lat: 17.4500, lng: 78.4000, aqi: 203, pm25: 95, pm10: 167, quality: 'very-unhealthy', name: 'Hitech City', mainPollutant: 'PM2.5'},
+                {lat: 17.3600, lng: 78.4800, aqi: 178, pm25: 78, pm10: 145, quality: 'unhealthy', name: 'Madhapur', mainPollutant: 'PM2.5'},
+                {lat: 17.4400, lng: 78.5000, aqi: 134, pm25: 56, pm10: 112, quality: 'unhealthy-sensitive', name: 'Secunderabad', mainPollutant: 'PM10'},
+                {lat: 17.3700, lng: 78.5300, aqi: 245, pm25: 112, pm10: 198, quality: 'very-unhealthy', name: 'Old City', mainPollutant: 'PM2.5'},
+                {lat: 17.4100, lng: 78.4200, aqi: 67, pm25: 24, pm10: 58, quality: 'moderate', name: 'Financial District', mainPollutant: 'PM10'}
+            ];
+
+            airQualityData.forEach(area => {
+                let color, qualityText;
+                if (area.aqi <= 50) {
+                    color = '#00E400'; qualityText = 'Good';
+                } else if (area.aqi <= 100) {
+                    color = '#FFFF00'; qualityText = 'Moderate';
+                } else if (area.aqi <= 150) {
+                    color = '#FF7E00'; qualityText = 'Unhealthy for Sensitive Groups';
+                } else if (area.aqi <= 200) {
+                    color = '#FF0000'; qualityText = 'Unhealthy';
+                } else if (area.aqi <= 300) {
+                    color = '#8F3F97'; qualityText = 'Very Unhealthy';
+                } else {
+                    color = '#7E0023'; qualityText = 'Hazardous';
+                }
+
+                const marker = L.circleMarker([area.lat, area.lng], {
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.7,
+                    radius: 10
+                }).addTo(map);
+
+                marker.bindPopup(`
+                    <div class="p-3">
+                        <h3 class="font-semibold text-lg">${area.name}</h3>
+                        <div class="mt-2 space-y-1">
+                            <p>AQI: <strong>${area.aqi}</strong> (${qualityText})</p>
+                            <p>PM2.5: <strong>${area.pm25} μg/m³</strong></p>
+                            <p>PM10: <strong>${area.pm10} μg/m³</strong></p>
+                            <p class="text-sm text-gray-600">Main Pollutant: ${area.mainPollutant}</p>
+                        </div>
+                    </div>
+                `);
+            });
+        }
+
+        // Form submission
+        document.getElementById('airQualityForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            alert('Thank you for reporting the air quality issue in Hyderabad. Your report has been submitted to the authorities.');
+            this.reset();
+        });
+
+        // Filter function for map
+        function filterZones(type) {
+            alert(`Filtering ${type} pollution zones...`);
+            // In a real implementation, this would filter the map markers
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            
+            // Simulate real-time updates
+            setInterval(() => {
+                const aqiElement = document.querySelector('.text-2xl.font-bold.text-orange-600');
+                const randomChange = Math.floor(Math.random() * 10) - 5; // Random change between -5 and +5
+                const currentAqi = parseInt(aqiElement.textContent);
+                const newAqi = Math.max(0, currentAqi + randomChange);
+                aqiElement.textContent = newAqi;
+                
+                // Update gauge color based on new AQI
+                const gauge = document.querySelector('.aqi-gauge');
+                gauge.textContent = newAqi;
+                gauge.className = 'aqi-gauge ';
+                if (newAqi <= 50) gauge.classList.add('quality-good');
+                else if (newAqi <= 100) gauge.classList.add('quality-moderate');
+                else if (newAqi <= 150) gauge.classList.add('quality-unhealthy-sensitive');
+                else if (newAqi <= 200) gauge.classList.add('quality-unhealthy');
+                else if (newAqi <= 300) gauge.classList.add('quality-very-unhealthy');
+                else gauge.classList.add('quality-hazardous');
+            }, 10000); // Update every 10 seconds
+        });
+    </script>
+</body>
+</html>
